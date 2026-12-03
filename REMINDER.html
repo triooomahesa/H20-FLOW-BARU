@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>H2O FLOW — Pengingat Minum Air</title>
+  <style>
+    :root {
+      --navy-dark: #061a36;
+      --navy: #0b2b59;
+      --navy-mid: #134687;
+      --blue-bright: #2185e0;
+      --blue-light: #64c2ff;
+      --blue-ice: #bae4ff;
+      --blue-pale: #e6f5ff;
+      --card: rgba(255, 255, 255, 0.93);
+      --text: #082040;
+      --muted: #4b6c94;
+      --border: #b8dcfa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+
+    body {
+      color: var(--text);
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+      background-color: #d9f0ff;
+      background-image:
+        radial-gradient(rgba(11, 43, 89, 0.08) 1.5px, transparent 1.5px),
+        radial-gradient(circle at 12% 18%, rgba(100, 194, 255, 0.55) 0%, transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(33, 133, 224, 0.35) 0%, transparent 48%),
+        linear-gradient(145deg, #c7e9ff 0%, #eaf7ff 50%, #b5e0ff 100%);
+      background-size: 26px 26px, 100% 100%, 100% 100%, 100% 100%;
+    }
+
+    .bg-bubble {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      filter: blur(2px);
+    }
+    .b1 {
+      width: 340px; height: 340px;
+      top: -90px; right: -80px;
+      background: radial-gradient(circle, rgba(100, 194, 255, 0.45), rgba(11, 43, 89, 0.08));
+    }
+    .b2 {
+      width: 280px; height: 280px;
+      bottom: -70px; left: -60px;
+      background: radial-gradient(circle, rgba(33, 133, 224, 0.35), rgba(100, 194, 255, 0.05));
+    }
+    .b3 {
+      width: 160px; height: 160px;
+      top: 45%; left: 6%;
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      background: rgba(186, 228, 255, 0.25);
+    }
+
+    .screen { display: none; min-height: 100vh; position: relative; z-index: 1; }
+    .screen.active { display: flex; }
+
+    /* 1. INTRO RINGAN */
+    #intro {
+      background:
+        radial-gradient(circle at 50% 35%, rgba(100, 194, 255, 0.28) 0%, transparent 55%),
+        radial-gradient(rgba(100, 194, 255, 0.12) 1.5px, transparent 1.5px),
+        linear-gradient(165deg, var(--navy-dark) 0%, var(--navy) 55%, var(--navy-mid) 100%);
+      background-size: 100% 100%, 28px 28px, 100% 100%;
+      color: #ffffff;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .brand-stage {
+      position: relative;
+      width: 340px;
+      height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .drop {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      background: linear-gradient(180deg, #b8e8ff, var(--blue-light));
+      box-shadow: 0 0 18px rgba(100, 194, 255, 0.65);
+      border-radius: 50%;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.5s ease;
+    }
+
+    .drop.step-grow { transform: scale(1.35); border-radius: 50%; }
+    .drop.step-down { transform: scale(1.35); border-radius: 50% 50% 50% 10%; }
+    .drop.step-up { transform: scale(1.35) rotate(135deg); border-radius: 50% 50% 50% 10%; }
+    .drop.left.step-split { transform: translateX(-132px) scale(1.2) rotate(135deg); border-radius: 50% 50% 50% 10%; }
+    .drop.right.step-split { transform: translateX(132px) scale(1.2) rotate(135deg); border-radius: 50% 50% 50% 10%; }
+
+    .brand-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #e6f6ff;
+      text-shadow: 0 2px 14px rgba(100, 194, 255, 0.5);
+      opacity: 0;
+      transition: opacity 0.5s ease;
+      z-index: 2;
+      white-space: nowrap;
+    }
+    .brand-title.show { opacity: 1; }
+
+    .skip-btn {
+      margin-top: 28px;
+      background: rgba(100, 194, 255, 0.16);
+      color: #d6f0ff;
+      border: 1px solid rgba(100, 194, 255, 0.45);
+      padding: 8px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .skip-btn:hover { background: rgba(100, 194, 255, 0.28); }
+
+    /* 2. PROFIL & 3. DASHBOARD */
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      margin: auto;
+      padding: 24px 16px;
+    }
+
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 12px 32px rgba(11, 43, 89, 0.1);
+    }
+
+    h1 { font-size: 24px; color: var(--navy); margin-bottom: 4px; }
+    h2 { font-size: 17px; color: var(--navy); margin-bottom: 10px; }
+    p.sub { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+
+    .gender-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .gender-btn {
+      padding: 12px 8px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--blue-pale);
+      color: var(--navy);
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s ease;
+    }
+    .gender-btn.active {
+      background: linear-gradient(135deg, var(--navy), var(--navy-mid));
+      color: #ffffff;
+      border-color: var(--navy);
+      box-shadow: 0 4px 12px rgba(11, 43, 89, 0.25);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    label { display: block; font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+    input[type="number"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #f5fbff;
+      font-size: 15px;
+      color: var(--text);
+    }
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--blue-bright);
+      background: #ffffff;
+    }
+
+    .target-box {
+      background: linear-gradient(135deg, #d7effe, #ebf7ff);
+      border: 1px solid var(--blue-ice);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .target-val { font-size: 21px; font-weight: 800; color: var(--navy-mid); }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, var(--navy), var(--blue-bright));
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(19, 70, 135, 0.28);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(8px);
+      padding: 12px 18px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.9);
+    }
+
+    .btn-ghost {
+      background: var(--blue-pale);
+      border: 1px solid var(--border);
+      color: var(--navy);
+      padding: 8px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn-ghost:hover { background: var(--blue-ice); }
+
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    /* WADAH INDIKATOR PERSEN BENTUK TETES AIR */
+    .droplet-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0 14px;
+    }
+
+    .droplet-tank {
+      width: 168px;
+      height: 168px;
+      border-radius: 50% 50% 50% 12%;
+      transform: rotate(135deg);
+      background: linear-gradient(135deg, #dff3ff, #bce4ff);
+      border: 3px solid #6ec1f7;
+      box-shadow: 0 10px 26px rgba(11, 43, 89, 0.14), inset 0 0 18px rgba(255, 255, 255, 0.75);
+      position: relative;
+      overflow: hidden;
+      margin: 20px 0 18px;
+    }
+
+    .droplet-inner {
+      position: absolute;
+      width: 145%;
+      height: 145%;
+      top: -22.5%;
+      left: -22.5%;
+      transform: rotate(-135deg);
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .water-fill {
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(180deg, var(--blue-light) 0%, var(--blue-bright) 55%, var(--navy) 100%);
+      transition: height 0.4s ease;
+      position: relative;
+    }
+
+    .wave {
+      position: absolute;
+      top: -9px;
+      left: -50%;
+      width: 200%;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.36);
+      border-radius: 45%;
+      animation: waveMove 3.8s linear infinite;
+    }
+
+    @keyframes waveMove {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(25%); }
+    }
+
+    .droplet-label {
+      position: absolute;
+      inset: 0;
+      transform: rotate(-135deg);
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--navy-dark);
+      text-shadow: 0 1px 8px rgba(255, 255, 255, 0.95);
+      padding-top: 12px;
+    }
+
+    .droplet-pct {
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1.1;
+    }
+
+    .droplet-ml {
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .target-caption {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+      background: var(--blue-pale);
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    /* KARTU MASKOT KARAKTER AIR & NOTES KECIL */
+    .mascot-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: linear-gradient(135deg, #0b2b59, #154e96);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 20px rgba(11, 43, 89, 0.22);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .mascot-avatar {
+      width: 78px;
+      height: 78px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Animasi karakter */
+    .anim-float { animation: charFloat 2.8s ease-in-out infinite; }
+    .anim-jump { animation: charJump 0.65s ease-in-out infinite; }
+    .anim-shake { animation: charShake 0.45s ease-in-out infinite; }
+    .anim-droop { animation: charDroop 2.5s ease-in-out infinite; }
+
+    @keyframes charFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(3deg); }
+    }
+    @keyframes charJump {
+      0%, 100% { transform: translateY(0) scale(1, 1); }
+      40% { transform: translateY(-12px) scale(0.96, 1.05); }
+      70% { transform: translateY(2px) scale(1.04, 0.95); }
+    }
+    @keyframes charShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px) rotate(-3deg); }
+      75% { transform: translateX(4px) rotate(3deg); }
+    }
+    @keyframes charDroop {
+      0%, 100% { transform: translateY(0) scaleY(1); }
+      50% { transform: translateY(3px) scaleY(0.96); }
+    }
+
+    .mascot-bubble {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(186, 228, 255, 0.35);
+      border-radius: 13px;
+      padding: 10px 12px;
+      position: relative;
+    }
+
+    .mascot-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      background: var(--blue-light);
+      color: var(--navy-dark);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+
+    .mascot-note {
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #f0f9ff;
+      font-weight: 500;
+    }
+
+    /* MODAL POP-UP PENGINGAT DENGAN KARAKTER */
+    .reminder-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 26, 54, 0.62);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 99;
+      padding: 16px;
+    }
+    .reminder-modal.open { display: flex; }
+
+    .modal-box {
+      background: linear-gradient(165deg, #ffffff, #e6f5ff);
+      border: 2px solid var(--blue-light);
+      border-radius: 22px;
+      max-width: 380px;
+      width: 100%;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(6, 26, 54, 0.35);
+      animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.85); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-mascot {
+      width: 110px;
+      height: 110px;
+      margin: 0 auto 10px;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+
+    .modal-desc {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* PILIHAN JENIS MINUMAN */
+    .drink-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .drink-btn {
+      padding: 10px 6px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border);
+      background: #f2f9ff;
+      color: var(--navy);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .drink-btn small {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .drink-btn.active {
+      background: linear-gradient(135deg, var(--navy), var(--navy-mid));
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+    .drink-btn.active small {
+      color: var(--blue-ice);
+    }
+
+    /* PILIHAN BERAPA GELAS */
+    .glass-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .glass-btn {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #f5fbff;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .glass-btn.active {
+      background: var(--blue-ice);
+      border-color: var(--blue-bright);
+      color: var(--navy-dark);
+    }
+
+    .custom-glass-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .custom-glass-row input { flex: 1; }
+
+    .add-main-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 11px;
+      background: linear-gradient(90deg, var(--navy), var(--blue-bright));
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      margin-bottom: 10px;
+      box-shadow: 0 5px 14px rgba(19, 70, 135, 0.25);
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tip-box {
+      border-radius: 14px;
+      padding: 14px 16px;
+      background: linear-gradient(135deg, #dff2ff, #eef8ff);
+      border-left: 5px solid var(--navy);
+      margin-bottom: 14px;
+    }
+    .tip-status { font-weight: 800; color: var(--navy); margin-bottom: 5px; font-size: 15px; }
+    .tip-text { font-size: 13.5px; line-height: 1.5; color: var(--text); }
+
+    .reminder-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      margin-bottom: 14px;
+    }
+
+    select {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f5fbff;
+      color: var(--navy);
+      font-weight: 600;
+    }
+
+    .log-list {
+      list-style: none;
+      max-height: 140px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+    .log-list li {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 6px 0;
+      color: var(--muted);
+      border-bottom: 1px dashed #c7e3fa;
+    }
+    .log-list li strong { color: var(--navy); }
+
+    @media (max-width: 768px) {
+      .dash-grid, .grid-2 { grid-template-columns: 1fr; }
+      .drink-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Elemen Gelembung Dekorasi Background -->
+  <div class="bg-bubble b1"></div>
+  <div class="bg-bubble b2"></div>
+  <div class="bg-bubble b3"></div>
+
+  <!-- MODAL POP-UP PENGINGAT KARAKTER -->
+  <div class="reminder-modal" id="reminderModal">
+    <div class="modal-box">
+      <div class="modal-mascot anim-float" id="modalMascotSlot"></div>
+      <div class="modal-title">Hai! Waktunya Minum Air 💧</div>
+      <div class="modal-desc" id="modalReminderText">
+        Jangan lupa minum 1 gelas air putih ya supaya tubuhmu tetap segar dan fokus!
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" style="flex:1;" onclick="closeReminderModal()">Nanti Dulu</button>
+        <button class="btn-primary" style="flex:1.4;" onclick="quickDrinkFromReminder()">Minum 1 Gelas (+250 ml)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAMPILAN 1: INTRO RINGAN -->
+  <section id="intro" class="screen active">
+    <div class="brand-stage">
+      <div class="drop left" id="dropLeft"></div>
+      <div class="drop right" id="dropRight"></div>
+      <div class="brand-title" id="brandTitle">H2O FLOW</div>
+    </div>
+    <button class="skip-btn" onclick="goScreen('profile')">Lewati ke Profil →</button>
+  </section>
+
+  <!-- TAMPILAN 2: PROFIL -->
+  <section id="profile" class="screen">
+    <div class="container">
+      <div class="card" style="max-width: 560px; margin: auto;">
+        <h1>Lengkapi Profilmu</h1>
+        <p class="sub">Data ini dipakai untuk menghitung estimasi kebutuhan air harianmu.</p>
+
+        <label>Jenis Kelamin</label>
+        <div class="gender-group">
+          <button type="button" class="gender-btn active" data-g="Perempuan" onclick="pickGender(this)">Perempuan</button>
+          <button type="button" class="gender-btn" data-g="Laki-laki" onclick="pickGender(this)">Laki-laki</button>
+          <button type="button" class="gender-btn" data-g="Tidak ingin diketahui" onclick="pickGender(this)">Tidak ingin diketahui</button>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="ageInput">Umur (tahun)</label>
+            <input type="number" id="ageInput" value="15" min="5" max="100" oninput="updateTargetPreview()" />
+          </div>
+          <div>
+            <label for="weightInput">Berat Badan (kg)</label>
+            <input type="number" id="weightInput" value="48" min="20" max="200" oninput="updateTargetPreview()" />
+          </div>
+        </div>
+
+        <div class="target-box">
+          <span>Estimasi Target Harian</span>
+          <span class="target-val" id="targetPreview">1.680 ml</span>
+        </div>
+
+        <button class="btn-primary" onclick="startDashboard()">Mulai H2O FLOW</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAMPILAN 3: DASHBOARD LENGKAP -->
+  <section id="dashboard" class="screen">
+    <div class="container">
+      <div class="top-bar">
+        <div>
+          <h1>H2O FLOW</h1>
+          <span id="userSummary" style="font-size: 13px; color: var(--muted);"></span>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-ghost" onclick="goScreen('profile')">Edit Profil</button>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="card">
+          <h2>Progres Minum Hari Ini</h2>
+          <div class="droplet-stage">
+            <div class="droplet-tank">
+              <div class="droplet-inner">
+                <div class="water-fill" id="waterFill">
+                  <div class="wave"></div>
+                </div>
+              </div>
+              <div class="droplet-label">
+                <div class="droplet-pct" id="pctText">0%</div>
+                <div class="droplet-ml" id="intakeText">0 ml</div>
+              </div>
+            </div>
+            <div class="target-caption" id="targetSub">Target: 1.680 ml • 0 gelas</div>
+          </div>
+
+          <label>1. Pilih Jenis Minuman</label>
+          <div class="drink-grid">
+            <button type="button" class="drink-btn active" data-name="Air Putih" data-factor="1" onclick="pickDrink(this)">
+              Air Putih
+              <small>100% hidrasi</small>
+            </button>
+            <button type="button" class="drink-btn" data-name="Es Teh" data-factor="0.85" onclick="pickDrink(this)">
+              Es Teh
+              <small>85% hidrasi</small>
+            </button>
+            <button type="button" class="drink-btn" data-name="Kopi" data-factor="0.8" onclick="pickDrink(this)">
+              Kopi
+              <small>80% hidrasi</small>
+            </button>
+            <button type="button" class="drink-btn" data-name="Jus / Susu" data-factor="0.9" onclick="pickDrink(this)">
+              Jus / Susu
+              <small>90% hidrasi</small>
+            </button>
+          </div>
+
+          <label>2. Sudah Minum Berapa Gelas? (1 gelas ≈ 250 ml)</label>
+          <div class="glass-grid">
+            <button type="button" class="glass-btn active" data-glass="1" onclick="pickGlass(this)">1 Gelas</button>
+            <button type="button" class="glass-btn" data-glass="2" onclick="pickGlass(this)">2 Gelas</button>
+            <button type="button" class="glass-btn" data-glass="3" onclick="pickGlass(this)">3 Gelas</button>
+          </div>
+
+          <div class="custom-glass-row">
+            <input type="number" id="customGlassInput" placeholder="Atau tulis jumlah gelas lain, mis. 4" min="1" max="20" oninput="onCustomGlassInput()" />
+          </div>
+
+          <button class="add-main-btn" id="submitDrinkBtn" onclick="recordDrink()">
+            + Catat 1 Gelas Air Putih (+250 ml hidrasi)
+          </button>
+
+          <div class="action-row">
+            <button class="btn-ghost" style="flex:1;" onclick="undoLast()">Undo Terakhir</button>
+            <button class="btn-ghost" style="flex:1;" onclick="resetIntake()">Reset Hari Ini</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <!-- KARAKTER MASKOT & NOTES KECIL -->
+          <div class="mascot-card">
+            <div class="mascot-avatar anim-float" id="dashMascotSlot"></div>
+            <div class="mascot-bubble">
+              <div class="mascot-badge" id="mascotMoodBadge">Siap Menemani</div>
+              <div class="mascot-note" id="mascotNoteText">
+                Halo! Yuk mulai catat minumanmu hari ini supaya tubuhmu selalu segar!
+              </div>
+            </div>
+          </div>
+
+          <h2>Tips Hidrasi Untukmu</h2>
+          <div class="tip-box">
+            <div class="tip-status" id="tipStatus">Kondisi: Dehidrasi / Kurang Cairan</div>
+            <div class="tip-text" id="tipText">Kamu baru minum sedikit hari ini. Minumlah 1 gelas air putih (sekitar 250 ml) sekarang agar tubuh tetap fokus.</div>
+          </div>
+
+          <h2>Pengingat Berkala</h2>
+          <div class="reminder-row">
+            <select id="intervalSelect" onchange="setupReminder()">
+              <option value="0">Matikan pengingat</option>
+              <option value="20">Uji coba: tiap 20 detik</option>
+              <option value="1800">Tiap 30 menit</option>
+              <option value="3600">Tiap 1 jam</option>
+            </select>
+            <button class="btn-ghost" onclick="triggerReminderNow()">Tes Pengingat</button>
+            <span id="reminderStatus" style="font-size: 13px; color: var(--muted);">Nonaktif</span>
+          </div>
+
+          <h2>Riwayat Minum Hari Ini</h2>
+          <ul class="log-list" id="logList">
+            <li><span>Belum ada catatan minum hari ini</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const GLASS_ML = 250;
+    let gender = 'Perempuan';
+    let targetMl = 1680;
+    let intakeMl = 0;
+    let totalGlasses = 0;
+    let selectedDrink = 'Air Putih';
+    let selectedFactor = 1;
+    let selectedGlasses = 1;
+    let historyLogs = [];
+    let timerId = null;
+
+    /* GENERATOR KARAKTER TETES AIR BIRU DENGAN ID GRADIENT UNIK AGAR WARNA TIDAK BERUBAH */
+    function getMascotSVG(mood, uid = 'dash') {
+      const bodyGradId = `bodyGrad_${uid}`;
+      const faceGlowId = `faceGlow_${uid}`;
+      let faceSVG = '';
+      let armsSVG = '';
+      let extrasSVG = '';
+
+      if (mood === 'happy') {
+        armsSVG = `
+          <path d="M26 62 Q12 48 18 38 Q24 34 31 50" fill="#47b2ff"/>
+          <path d="M74 62 Q88 48 82 38 Q76 34 69 50" fill="#47b2ff"/>
+        `;
+        faceSVG = `
+          <path d="M36 53 Q41 47 46 53" stroke="#06234a" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <path d="M54 53 Q59 47 64 53" stroke="#06234a" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <path d="M41 59 Q50 71 59 59 Z" fill="#06234a"/>
+          <path d="M44 63 Q50 68 56 63 Z" fill="#ff7aa2"/>
+          <ellipse cx="34" cy="59" rx="4" ry="2.2" fill="#8ce0ff" opacity="0.8"/>
+          <ellipse cx="66" cy="59" rx="4" ry="2.2" fill="#8ce0ff" opacity="0.8"/>
+        `;
+        extrasSVG = `
+          <path d="M16 24 L18 29 L23 31 L18 33 L16 38 L14 33 L9 31 L14 29 Z" fill="#bae8ff"/>
+          <path d="M84 20 L85.5 24 L89.5 25.5 L85.5 27 L84 31 L82.5 27 L78.5 25.5 L82.5 24 Z" fill="#bae8ff"/>
+        `;
+      } else if (mood === 'sad') {
+        armsSVG = `
+          <path d="M27 64 Q18 74 23 79 Q28 80 32 70" fill="#47b2ff"/>
+          <path d="M73 64 Q82 74 77 79 Q72 80 68 70" fill="#47b2ff"/>
+        `;
+        faceSVG = `
+          <ellipse cx="40" cy="55" rx="4" ry="4.5" fill="#06234a"/>
+          <ellipse cx="60" cy="55" rx="4" ry="4.5" fill="#06234a"/>
+          <circle cx="38.5" cy="53.5" r="1.5" fill="#ffffff"/>
+          <circle cx="58.5" cy="53.5" r="1.5" fill="#ffffff"/>
+          <path d="M35 48 L43 50" stroke="#06234a" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M65 48 L57 50" stroke="#06234a" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M44 65 Q50 60 56 65" stroke="#06234a" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <path d="M34 59 Q32 64 35 65 Q37 64 34 59 Z" fill="#d9f4ff"/>
+          <path d="M66 59 Q64 64 67 65 Q69 64 66 59 Z" fill="#d9f4ff"/>
+        `;
+      } else if (mood === 'shocked') {
+        armsSVG = `
+          <path d="M27 60 Q16 54 21 48 Q26 47 32 56" fill="#47b2ff"/>
+          <path d="M73 60 Q84 54 79 48 Q74 47 68 56" fill="#47b2ff"/>
+        `;
+        faceSVG = `
+          <circle cx="40" cy="53" r="5" fill="#06234a"/>
+          <circle cx="60" cy="53" r="5" fill="#06234a"/>
+          <circle cx="38.5" cy="51.5" r="1.8" fill="#ffffff"/>
+          <circle cx="58.5" cy="51.5" r="1.8" fill="#ffffff"/>
+          <ellipse cx="50" cy="63" rx="4.2" ry="5.5" fill="#06234a"/>
+        `;
+        extrasSVG = `
+          <line x1="15" y1="42" x2="21" y2="42" stroke="#bae8ff" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="79" y1="42" x2="85" y2="42" stroke="#bae8ff" stroke-width="2.5" stroke-linecap="round"/>
+        `;
+      } else {
+        armsSVG = `
+          <path d="M26 60 Q11 46 17 37 Q23 34 31 51" fill="#47b2ff"/>
+          <path d="M73 63 Q83 71 78 76 Q73 77 68 69" fill="#47b2ff"/>
+        `;
+        faceSVG = `
+          <ellipse cx="40" cy="53" rx="3.8" ry="4.8" fill="#06234a"/>
+          <ellipse cx="60" cy="53" rx="3.8" ry="4.8" fill="#06234a"/>
+          <circle cx="38.8" cy="51.5" r="1.4" fill="#ffffff"/>
+          <circle cx="58.8" cy="51.5" r="1.4" fill="#ffffff"/>
+          <path d="M45 60 Q50 65 55 60" stroke="#06234a" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+        `;
+        extrasSVG = `
+          <path d="M10 35 Q8 41 12 46" stroke="#bae8ff" stroke-width="2" fill="none" stroke-linecap="round"/>
+        `;
+      }
+
+      return `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="${bodyGradId}" cx="40%" cy="35%" r="65%">
+              <stop offset="0%" stop-color="#a8ecff"/>
+              <stop offset="55%" stop-color="#3ca9ff"/>
+              <stop offset="100%" stop-color="#1358b8"/>
+            </radialGradient>
+            <radialGradient id="${faceGlowId}" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#dff8ff" stop-opacity="0.9"/>
+              <stop offset="100%" stop-color="#7cd4ff" stop-opacity="0.35"/>
+            </radialGradient>
+          </defs>
+          <!-- Bayangan bawah -->
+          <ellipse cx="50" cy="92" rx="22" ry="4.5" fill="rgba(6, 26, 54, 0.28)"/>
+          <!-- Tetesan kecil melayang di atas kepala -->
+          <path d="M58 8 C58 8 64 15 64 19 C64 22.3 61.3 25 58 25 C54.7 25 52 22.3 52 19 C52 15 58 8 58 8 Z" fill="#7ad7ff"/>
+          <!-- Kaki kecil -->
+          <path d="M38 75 L35 88 Q38 90 42 88 L45 77 Z" fill="#2b8ef0"/>
+          <path d="M62 75 L65 88 Q62 90 58 88 L55 77 Z" fill="#2b8ef0"/>
+          <!-- Tangan -->
+          ${armsSVG}
+          <!-- Badan tetesan air -->
+          <path d="M50 18 C50 18 76 43 76 61 C76 74.8 64.4 82 50 82 C35.6 82 24 74.8 24 61 C24 43 50 18 50 18 Z" fill="url(#${bodyGradId})"/>
+          <!-- Area wajah cerah -->
+          <ellipse cx="50" cy="56" rx="20" ry="17" fill="url(#${faceGlowId})"/>
+          <!-- Kilau cahaya di kepala -->
+          <ellipse cx="38" cy="36" rx="4" ry="7" transform="rotate(-25 38 36)" fill="#ffffff" opacity="0.55"/>
+          <!-- Ekspresi wajah & efek -->
+          ${faceSVG}
+          ${extrasSVG}
+        </svg>
+      `;
+    }
+
+    function setMascotState(mood, animClass, badgeText, noteText) {
+      const slot = document.getElementById('dashMascotSlot');
+      slot.className = 'mascot-avatar ' + animClass;
+      slot.innerHTML = getMascotSVG(mood, 'dash');
+      document.getElementById('mascotMoodBadge').textContent = badgeText;
+      document.getElementById('mascotNoteText').textContent = noteText;
+    }
+
+    function goScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function runIntro() {
+      const dL = document.getElementById('dropLeft');
+      const dR = document.getElementById('dropRight');
+      const title = document.getElementById('brandTitle');
+
+      setTimeout(() => {
+        dL.classList.add('step-grow');
+        dR.classList.add('step-grow');
+      }, 200);
+
+      setTimeout(() => {
+        dL.className = 'drop left step-down';
+        dR.className = 'drop right step-down';
+      }, 850);
+
+      setTimeout(() => {
+        dL.className = 'drop left step-up';
+        dR.className = 'drop right step-up';
+      }, 1500);
+
+      setTimeout(() => {
+        dL.className = 'drop left step-split';
+        dR.className = 'drop right step-split';
+        title.classList.add('show');
+      }, 2150);
+
+      setTimeout(() => {
+        if (document.getElementById('intro').classList.contains('active')) {
+          goScreen('profile');
+        }
+      }, 3600);
+    }
+
+    function pickGender(btn) {
+      document.querySelectorAll('.gender-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      gender = btn.dataset.g;
+      updateTargetPreview();
+    }
+
+    function updateTargetPreview() {
+      const weight = Math.max(20, Number(document.getElementById('weightInput').value) || 45);
+      const age = Math.max(5, Number(document.getElementById('ageInput').value) || 15);
+      let ml = weight * 35;
+      if (gender === 'Laki-laki') ml += 200;
+      if (age > 55) ml -= 150;
+      targetMl = Math.max(1000, Math.round(ml / 50) * 50);
+      document.getElementById('targetPreview').textContent = targetMl.toLocaleString('id-ID') + ' ml';
+    }
+
+    function startDashboard() {
+      updateTargetPreview();
+      const age = Number(document.getElementById('ageInput').value) || 15;
+      const weight = Number(document.getElementById('weightInput').value) || 48;
+      document.getElementById('userSummary').textContent = `${gender} • ${age} th • ${weight} kg`;
+      updateSubmitLabel();
+      renderDashboard(false);
+      goScreen('dashboard');
+    }
+
+    function pickDrink(btn) {
+      document.querySelectorAll('.drink-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedDrink = btn.dataset.name;
+      selectedFactor = Number(btn.dataset.factor) || 1;
+      updateSubmitLabel();
+    }
+
+    function pickGlass(btn) {
+      document.querySelectorAll('.glass-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('customGlassInput').value = '';
+      selectedGlasses = Number(btn.dataset.glass) || 1;
+      updateSubmitLabel();
+    }
+
+    function onCustomGlassInput() {
+      const val = Number(document.getElementById('customGlassInput').value);
+      if (val >= 1) {
+        document.querySelectorAll('.glass-btn').forEach(b => b.classList.remove('active'));
+        selectedGlasses = Math.min(20, Math.floor(val));
+        updateSubmitLabel();
+      }
+    }
+
+    function updateSubmitLabel() {
+      const rawMl = selectedGlasses * GLASS_ML;
+      const effectiveMl = Math.round(rawMl * selectedFactor);
+      document.getElementById('submitDrinkBtn').textContent =
+        `+ Catat ${selectedGlasses} Gelas ${selectedDrink} (+${effectiveMl} ml hidrasi)`;
+    }
+
+    function recordDrink() {
+      const rawMl = selectedGlasses * GLASS_ML;
+      const effectiveMl = Math.round(rawMl * selectedFactor);
+      intakeMl += effectiveMl;
+      totalGlasses += selectedGlasses;
+
+      const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      historyLogs.unshift({
+        drink: selectedDrink,
+        glasses: selectedGlasses,
+        effectiveMl: effectiveMl,
+        time: now
+      });
+
+      renderDashboard(true);
+    }
+
+    function undoLast() {
+      if (!historyLogs.length) return;
+      const last = historyLogs.shift();
+      intakeMl = Math.max(0, intakeMl - last.effectiveMl);
+      totalGlasses = Math.max(0, totalGlasses - last.glasses);
+      renderDashboard(false);
+    }
+
+    function resetIntake() {
+      intakeMl = 0;
+      totalGlasses = 0;
+      historyLogs = [];
+      renderDashboard(false);
+    }
+
+    function renderDashboard(justRecorded) {
+      const pct = Math.round((intakeMl / targetMl) * 100);
+      const visualPct = Math.min(100, Math.max(0, pct));
+
+      document.getElementById('waterFill').style.height = visualPct + '%';
+      document.getElementById('pctText').textContent = pct + '%';
+      document.getElementById('intakeText').textContent = intakeMl.toLocaleString('id-ID') + ' ml';
+      document.getElementById('targetSub').textContent =
+        `Target: ${targetMl.toLocaleString('id-ID')} ml • ${totalGlasses} gelas`;
+
+      const statusEl = document.getElementById('tipStatus');
+      const tipEl = document.getElementById('tipText');
+      const hasCoffeeOrTea = historyLogs.some(item => item.drink === 'Kopi' || item.drink === 'Es Teh');
+
+      if (intakeMl === 0) {
+        statusEl.textContent = 'Kondisi: Dehidrasi / Kurang Cairan';
+        tipEl.textContent = 'Kamu belum mencatat minuman hari ini. Yuk minum 1 gelas air putih (sekitar 250 ml) sekarang agar tubuh tetap fokus.';
+        setMascotState(
+          'wave',
+          'anim-float',
+          'Halo! Yuk Minum',
+          'Hai! Aku siap menemanimu hari ini. Catat gelas pertamamu ya!'
+        );
+      } else if (pct < 60) {
+        statusEl.textContent = 'Kondisi: Dehidrasi / Kurang Cairan';
+        tipEl.textContent = hasCoffeeOrTea
+          ? 'Asupan cairanmu masih rendah dan baru didominasi kopi/es teh. Imbangi dengan 1–2 gelas air putih sekarang agar hidrasi tetap optimal.'
+          : 'Asupan cairanmu masih rendah. Minumlah 1–2 gelas air putih sekarang agar tubuh tidak cepat lemas atau sulit fokus.';
+
+        if (justRecorded) {
+          setMascotState(
+            'happy',
+            'anim-jump',
+            'Terima Kasih! ✨',
+            `Terima kasih sudah minum ${selectedDrink}! Yuk tambah lagi pelan-pelan biar makin segar!`
+          );
+        } else {
+          setMascotState(
+            'sad',
+            'anim-droop',
+            'Butuh Air Lagi',
+            'Aku masih agak haus nih... Yuk tambah minum air putih biar targetmu tercapai!'
+          );
+        }
+      } else if (pct <= 125) {
+        statusEl.textContent = 'Kondisi: Hidrasi Ideal / Seimbang';
+        tipEl.textContent = hasCoffeeOrTea
+          ? 'Total cairanmu sudah ideal! Tetap selingi dengan air putih di antara minuman manis atau berkafein supaya tubuh selalu segar.'
+          : 'Keren! Keseimbangan cairanmu sudah berada di jalur yang pas. Pertahankan pola minum sedikit demi sedikit sepanjang hari.';
+
+        const happyNotes = [
+          'Terima kasih sudah minum air! Tubuhmu terhidrasi dengan sangat baik hari ini 💙',
+          'Yeay! Target hidrasimu terpenuhi dengan normal, terima kasih sudah peduli pada tubuhmu!',
+          'Segar banget! Terima kasih sudah rajin minum air hari ini, pertahankan ya!'
+        ];
+        const chosenNote = pct >= 100 ? happyNotes[1] : (justRecorded ? happyNotes[0] : happyNotes[2]);
+
+        setMascotState(
+          'happy',
+          'anim-jump',
+          pct >= 100 ? 'Target Tercapai! 🎉' : 'Hidrasi Normal 😊',
+          chosenNote
+        );
+      } else {
+        statusEl.textContent = 'Kondisi: Kelebihan Air / Overhidrasi';
+        tipEl.textContent = 'Kamu sudah minum cukup banyak melebihi target harian. Jeda dulu minum sementara waktu dan perhatikan rasa nyaman tubuhmu.';
+        setMascotState(
+          'shocked',
+          'anim-shake',
+          'Wah, Sudah Banyak!',
+          'Waduh, airnya sudah melimpah banget! Istirahat minum sebentar ya biar perut tetap nyaman.'
+        );
+      }
+
+      const listEl = document.getElementById('logList');
+      if (!historyLogs.length) {
+        listEl.innerHTML = '<li><span>Belum ada catatan minum hari ini</span></li>';
+      } else {
+        listEl.innerHTML = historyLogs
+          .map(item => `<li><strong>${item.glasses} gelas ${item.drink} (+${item.effectiveMl} ml)</strong><span>${item.time}</span></li>`)
+          .join('');
+      }
+    }
+
+    function triggerReminderNow() {
+      document.getElementById('modalMascotSlot').innerHTML = getMascotSVG('wave', 'modal');
+      const sisa = Math.max(0, targetMl - intakeMl);
+      document.getElementById('modalReminderText').textContent = sisa > 0
+        ? `Yuk minum 1 gelas air putih! Masih butuh sekitar ${sisa.toLocaleString('id-ID')} ml lagi untuk capai target harianmu.`
+        : 'Target harianmu sudah terpenuhi! Mau minum sedikit lagi untuk menyegarkan tenggorokan?';
+      document.getElementById('reminderModal').classList.add('open');
+    }
+
+    function closeReminderModal() {
+      document.getElementById('reminderModal').classList.remove('open');
+      document.getElementById('modalMascotSlot').innerHTML = '';
+    }
+
+    function quickDrinkFromReminder() {
+      closeReminderModal();
+      intakeMl += GLASS_ML;
+      totalGlasses += 1;
+      const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      historyLogs.unshift({
+        drink: 'Air Putih',
+        glasses: 1,
+        effectiveMl: GLASS_ML,
+        time: now
+      });
+      renderDashboard(true);
+    }
+
+    function setupReminder() {
+      if (timerId) clearInterval(timerId);
+      const sec = Number(document.getElementById('intervalSelect').value);
+      const status = document.getElementById('reminderStatus');
+      if (!sec) {
+        status.textContent = 'Nonaktif';
+        return;
+      }
+      status.textContent = 'Aktif';
+      timerId = setInterval(triggerReminderNow, sec * 1000);
+    }
+
+    updateTargetPreview();
+    runIntro();
+  </script>
+</body>
+</html>
